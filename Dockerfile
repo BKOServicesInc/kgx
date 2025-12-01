@@ -1,39 +1,60 @@
-FROM python:3.9-bullseye as builder
+FROM python:3.11-slim as builder
 
-# https://stackoverflow.com/questions/53835198/integrating-python-poetry-with-docker
-ENV PYTHONFAULTHANDLER=1 \
-  PYTHONUNBUFFERED=1 \
-  PYTHONHASHSEED=random \
-  PIP_NO_CACHE_DIR=off \
-  PIP_DISABLE_PIP_VERSION_CHECK=on \
-  PIP_DEFAULT_TIMEOUT=100 \
-  POETRY_VERSION=1.2.1
+# Set environment variables for UV
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PYTHONUNBUFFERED=1 \
+    PYTHONFAULTHANDLER=1 \
+    PYTHONHASHSEED=random
 
-# Install Poetry
-RUN pip install "poetry==$POETRY_VERSION"
-RUN poetry self add "poetry-dynamic-versioning[plugin]"
+# Install UV
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /code
 
-# Build project. The .git directory is needed for poetry-dynamic-versioning
-COPY ./.git ./.git
-COPY pyproject.toml poetry.lock README.md .
+# Copy dependency files
+COPY pyproject.toml uv.lock README.md ./
+COPY .git ./.git
+
+# Copy source code
 COPY kgx kgx/
-RUN poetry build
+
+# Install dependencies and build the project
+RUN uv sync --frozen --no-cache
+RUN uv build
 
 #######################################
-FROM python:3.9-slim-bullseye as runner
+FROM python:3.11-slim as runner
 
-RUN useradd --create-home kgxuser
-WORKDIR /kgx
-RUN mkdir data
+# Set environment variables
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONFAULTHANDLER=1 \
+    PATH="/app/.venv/bin:$PATH"
+
+# Install UV in the runtime image
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# Create non-root user
+RUN useradd --create-home --shell /bin/bash kgxuser && \
+    mkdir -p /app/data && \
+    chown -R kgxuser:kgxuser /app
+
+WORKDIR /app
 USER kgxuser
-ENV PATH="${PATH}:/home/kgxuser/.local/bin"
 
-COPY --from=builder /code/dist/*.whl /tmp
-RUN pip install --user /tmp/*.whl
+# Copy the built wheel from builder stage
+COPY --from=builder /code/dist/*.whl /tmp/
 
-# command to run on container start
+# Create virtual environment and install the package
+RUN uv venv && \
+    uv pip install --no-cache /tmp/*.whl
 
-CMD ["poetry show"]
-CMD ["/bin/bash"]
+# Create data directory for user operations
+VOLUME ["/app/data"]
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "import kgx; print('KGX is healthy')" || exit 1
+
+# Default command
+CMD ["kgx", "--help"]

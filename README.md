@@ -35,22 +35,22 @@ In addition to the main code-base, KGX also provides a series of [command line o
 ### Example usage
 Validate:
 ```bash
-poetry run kgx validate -i tsv tests/resources/merge/test2_nodes.tsv tests/resources/merge/test2_edges.tsv
+uv run kgx validate -i tsv tests/resources/merge/test2_nodes.tsv tests/resources/merge/test2_edges.tsv
 ```
 
 Merge:
 ```bash
-poetry run kgx merge —merge-config tests/resources/test-merge.yaml 
+uv run kgx merge —merge-config tests/resources/test-merge.yaml 
 ```
 
 Graph Summary:
 ```bash
-poetry run kgx graph-summary -i tests/resources/graph_nodes.tsv  -o summary.txt
+uv run kgx graph-summary -i tests/resources/graph_nodes.tsv  -o summary.txt
 ```
 
 Transform:
 ```bash
-poetry run kgx transform —transform-config tests/resources/test-transform-tsv-rdf.yaml
+uv run kgx transform —transform-config tests/resources/test-transform-tsv-rdf.yaml
 ```
 
 ### Error Detection and Reporting
@@ -137,27 +137,42 @@ It is likely that additional error conditions within KGX can be efficiently capt
 
 #### Installing from PyPI
 
-KGX is available on PyPI and can be installed using
-[pip](https://pip.pypa.io/en/stable/installing/) as follows,
+KGX is available on PyPI and can be installed using [pip](https://pip.pypa.io/en/stable/installing/) or [uv](https://docs.astral.sh/uv/):
 
 ```bash
+# Using pip
 pip install kgx
+
+# Using uv (recommended for faster installation)
+uv add kgx
 ```
 
-To install a particular version of KGX, be sure to specify the version number,
+To install a particular version of KGX, be sure to specify the version number:
 
 ```bash
+# Using pip
 pip install kgx==0.5.0
+
+# Using uv
+uv add kgx==0.5.0
 ```
 
-#### Installing from GitHub
+#### Installing from GitHub for Development
 
-Clone the GitHub repository and then install,
+Clone the GitHub repository and install using UV (recommended):
 
 ```bash
 git clone https://github.com/biolink/kgx
 cd kgx
-poetry install
+uv sync --all-extras
+```
+
+Or using traditional pip:
+
+```bash
+git clone https://github.com/biolink/kgx
+cd kgx
+pip install -e .[dev,docs]
 ```
 
 ### Setting up a testing environment for Neo4j
@@ -172,12 +187,68 @@ on your local machine.
 Once Docker is up and running, run the following commands:
 
 ```bash
-docker run -d --rm --name kgx-neo4j-integration-test -p 7474:7474 -p 7687:7687 --env NEO4J_AUTH=neo4j/test neo4j:4.3
+docker run -d --rm --name kgx-neo4j-integration-test -p 7474:7474 -p 7687:7687 --env NEO4J_AUTH=neo4j/test neo4j:5.25
 ```
 
 ```bash
-docker run -d --rm --name kgx-neo4j-unit-test -p 8484:7474 -p 8888:7687 --env NEO4J_AUTH=neo4j/test neo4j:4.3
+docker run -d --rm --name kgx-neo4j-unit-test -p 8484:7474 -p 8888:7687 --env NEO4J_AUTH=neo4j/test neo4j:5.25
 ```
 
 **Note:** Setting up the Neo4j container is optional. If there is no container set up
 then the tests that rely on them are skipped.
+
+### Development Workflow
+
+This project uses [UV](https://docs.astral.sh/uv/) for fast, reliable Python package management. UV is significantly faster than pip or Poetry and provides better dependency resolution.
+
+#### Quick Start for Development
+
+```bash
+# Clone the repository
+git clone https://github.com/biolink/kgx
+cd kgx
+
+# Install UV if you haven't already
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Install all dependencies and the project in development mode
+uv sync --all-extras
+
+# Run tests
+uv run pytest
+
+# Run linting and formatting
+uv run ruff check --fix .
+uv run black .
+
+# Run type checking
+uv run mypy kgx
+```
+
+#### Available Make Targets
+
+Use `make help` to see all available targets:
+
+```bash
+make help              # Show available targets
+make dev               # Install all dependencies including dev tools
+make test              # Run all tests
+make test-with-coverage # Run tests with coverage
+make lint              # Run linting
+make format            # Format code
+make type-check        # Run type checking
+make docs              # Build documentation
+make clean             # Clean up build artifacts
+```
+
+#### Pre-commit Hooks
+
+This project uses pre-commit hooks to ensure code quality:
+
+```bash
+# Install pre-commit hooks
+uv run pre-commit install
+
+# Run pre-commit on all files
+uv run pre-commit run --all-files
+```
